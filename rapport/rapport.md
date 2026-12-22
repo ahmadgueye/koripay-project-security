@@ -187,4 +187,3 @@ Conformément aux règles du projet, je déclare avoir utilisé un **assistant d
 proposer la structure du dépôt, rédiger une première version du code corrigé, des tests, du workflow et des documents,
 et générer le DFD. J'ai relu, exécuté et vérifié chaque élément : tests lancés sur les deux versions, scanners
 exécutés en local (bandit, gitleaks, pip-audit, ZAP) avant le pipeline, chiffres du registre et de la détection recalculés.
-Projet réalisé seul ; je suis en mesure d'expliquer l'ensemble du code et des choix.
