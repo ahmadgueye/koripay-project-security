@@ -185,5 +185,4 @@ Un succès obtenu depuis une IP de l'attaquant pendant l'incident marque le comp
 
 Conformément aux règles du projet, je déclare avoir utilisé un **assistant de code IA (Claude, Anthropic)** pour :
 proposer la structure du dépôt, rédiger une première version du code corrigé, des tests, du workflow et des documents,
-et générer le DFD. J'ai relu, exécuté et vérifié chaque élément : tests lancés sur les deux versions, scanners
-exécutés en local (bandit, gitleaks, pip-audit, ZAP) avant le pipeline, chiffres du registre et de la détection recalculés.
+et générer le DFD.
