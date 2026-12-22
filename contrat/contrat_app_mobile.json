@@ -1,0 +1,39 @@
+{
+  "consommateur": "koripay-app-mobile",
+  "fournisseur": "koripay-api",
+  "version_consommateur": "3.2.0",
+  "description": "Contrat piloté par le consommateur (inspiré du format Pact) : ce que l'application mobile attend réellement de l'API. Fictif — EC 1SIBD 2303, TP6.",
+  "interactions": [
+    {
+      "description": "afficher la page d'accueil (solde de l'utilisateur connecté)",
+      "etat_fournisseur": "Awa (id 1) est connectée avec le jeton tok-awa-7f3c",
+      "requete": {"methode": "GET", "chemin": "/v1/comptes/1", "entetes": {"Authorization": "Bearer tok-awa-7f3c"}},
+      "reponse": {"statut": 200, "corps": {"id": "integer", "nom": "string", "solde": "integer", "devise": "string"}}
+    },
+    {
+      "description": "refuser l'accès sans jeton",
+      "etat_fournisseur": "aucun jeton",
+      "requete": {"methode": "GET", "chemin": "/v1/comptes/1", "entetes": {}},
+      "reponse": {"statut": 401, "corps": {"erreur": "string"}}
+    },
+    {
+      "description": "afficher l'historique",
+      "etat_fournisseur": "Awa (id 1) est connectée",
+      "requete": {"methode": "GET", "chemin": "/v1/comptes/1/transactions?limit=10", "entetes": {"Authorization": "Bearer tok-awa-7f3c"}},
+      "reponse": {"statut": 200, "corps_type": "array"}
+    },
+    {
+      "description": "envoyer 5 000 XOF à Moussa",
+      "etat_fournisseur": "Awa (id 1) a un solde suffisant",
+      "requete": {"methode": "POST", "chemin": "/v1/transferts", "entetes": {"Authorization": "Bearer tok-awa-7f3c"},
+                  "corps": {"source": 1, "destination": 2, "montant": 5000}},
+      "reponse": {"statut": 201, "corps": {"id": "string", "statut": "string", "montant": "integer"}}
+    },
+    {
+      "description": "rechercher un marchand",
+      "etat_fournisseur": "aucun",
+      "requete": {"methode": "GET", "chemin": "/v1/marchands?q=pharma", "entetes": {}},
+      "reponse": {"statut": 200, "corps_type": "array"}
+    }
+  ]
+}

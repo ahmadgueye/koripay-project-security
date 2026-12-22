@@ -1,0 +1,280 @@
+openapi: 3.0.3
+info:
+  title: API KoriPay (fictive) — version corrigée
+  version: "1.5"
+  description: >
+    Contrat de l'API KoriPay, version « security by design ». Rétrocompatible avec l'application
+    mobile 3.2.0 (contrat consommateur contrat_app_mobile.json) : le solde reste un entier.
+    Le serveur valide chaque corps de requête contre ce contrat (validation par le contrat).
+    EC 1SIBD 2303 — projet, sujet A. Application pédagogique fictive.
+servers:
+  - url: https://api.koripay.example/v1
+security:
+  - bearer: []
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    Erreur:
+      type: object
+      additionalProperties: false
+      required: [erreur]
+      properties:
+        erreur: {type: string, maxLength: 200}
+    Sante:
+      type: object
+      additionalProperties: false
+      required: [statut, version]
+      properties:
+        statut: {type: string, enum: [ok]}
+        version: {type: string, maxLength: 10}
+    Compte:
+      type: object
+      additionalProperties: false
+      required: [id, telephone, nom, solde, devise]
+      properties:
+        id: {type: integer, minimum: 1}
+        telephone: {type: string, pattern: "^\\+221[0-9]{9}$"}
+        nom: {type: string, maxLength: 80}
+        email: {type: string, format: email, maxLength: 120}
+        solde: {type: integer, minimum: 0}
+        devise: {type: string, enum: [XOF]}
+        statut_kyc: {type: string, enum: [EN_ATTENTE, VALIDE, REFUSE]}
+    Marchand:
+      type: object
+      additionalProperties: false
+      required: [id, nom]
+      properties:
+        id: {type: integer, minimum: 1}
+        nom: {type: string, maxLength: 80}
+        ville: {type: string, maxLength: 60}
+        categorie: {type: string, maxLength: 30}
+    Transaction:
+      type: object
+      additionalProperties: false
+      required: [id, montant, contrepartie]
+      properties:
+        id: {type: string, pattern: "^TR[0-9]{6}$"}
+        montant: {type: integer}
+        contrepartie: {type: integer, minimum: 1}
+    DemandeTransfert:
+      type: object
+      additionalProperties: false
+      required: [source, destination, montant]
+      properties:
+        source: {type: integer, minimum: 1, maximum: 999999999}
+        destination: {type: integer, minimum: 1, maximum: 999999999}
+        montant: {type: integer, minimum: 100, maximum: 2000000}
+    ResultatTransfert:
+      type: object
+      additionalProperties: false
+      required: [id, statut, montant]
+      properties:
+        id: {type: string, pattern: "^TR[0-9]{6}$"}
+        statut: {type: string, enum: [EFFECTUE, EN_ATTENTE, REFUSE]}
+        montant: {type: integer, minimum: 100}
+    MiseAJourProfil:
+      type: object
+      additionalProperties: false
+      properties:
+        nom: {type: string, minLength: 1, maxLength: 80}
+        email: {type: string, format: email, maxLength: 120}
+    DemandeJeton:
+      type: object
+      additionalProperties: false
+      required: [telephone, pin]
+      properties:
+        telephone: {type: string, pattern: "^\\+221[0-9]{9}$"}
+        pin: {type: string, pattern: "^[0-9]{4}$"}
+    Jeton:
+      type: object
+      additionalProperties: false
+      required: [jeton, type, expire_dans]
+      properties:
+        jeton: {type: string, maxLength: 4096}
+        type: {type: string, enum: [Bearer]}
+        expire_dans: {type: integer, minimum: 1}
+    DemandeVerificationPin:
+      type: object
+      additionalProperties: false
+      required: [pin]
+      properties:
+        pin: {type: string, pattern: "^[0-9]{4}$"}
+    ResultatVerificationPin:
+      type: object
+      additionalProperties: false
+      required: [valide]
+      properties:
+        valide: {type: boolean}
+    Statistiques:
+      type: object
+      additionalProperties: false
+      required: [nb_comptes, encours_total]
+      properties:
+        nb_comptes: {type: integer, minimum: 0}
+        encours_total: {type: integer, minimum: 0}
+paths:
+  /sante:
+    get:
+      operationId: sante
+      security: []
+      responses:
+        "200":
+          description: Service disponible
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Sante"}
+  /marchands:
+    get:
+      operationId: listerMarchands
+      security: []
+      parameters:
+        - {name: q, in: query, schema: {type: string, maxLength: 50}}
+      responses:
+        "200":
+          description: Liste des marchands
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 100
+                items: {$ref: "#/components/schemas/Marchand"}
+        "400": {description: Requête invalide, content: {application/json: {schema: {$ref: "#/components/schemas/Erreur"}}}}
+  /jetons:
+    post:
+      operationId: obtenirJeton
+      security: []
+      description: >
+        Connexion par téléphone + PIN. Le PIN est vérifié contre son empreinte argon2id.
+        Après 5 échecs, le compte est bloqué 15 minutes (429) ; une IP est bloquée après 20 échecs.
+        Message d'erreur générique (pas d'énumération des comptes).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/DemandeJeton"}
+      responses:
+        "201":
+          description: Jeton d'accès JWT (RS256, durée de vie 10 minutes)
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Jeton"}
+        "400": {description: Requête invalide, content: {application/json: {schema: {$ref: "#/components/schemas/Erreur"}}}}
+        "401": {description: Identifiants invalides, content: {application/json: {schema: {$ref: "#/components/schemas/Erreur"}}}}
+        "429": {description: Trop de tentatives, content: {application/json: {schema: {$ref: "#/components/schemas/Erreur"}}}}
+  /comptes/{id}:
+    get:
+      operationId: lireCompte
+      security: [{bearer: []}]
+      description: Le titulaire ne peut lire que son propre compte.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, minimum: 1, maximum: 999999999}}
+      responses:
+        "200":
+          description: Compte
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Compte"}
+        "401": {description: Non authentifié, content: {application/json: {schema: {$ref: "#/components/schemas/Erreur"}}}}
+        "403": {description: Accès refusé, content: {application/json: {schema: {$ref: "#/components/schemas/Erreur"}}}}
+        "404": {description: Inconnu, content: {application/json: {schema: {$ref: "#/components/schemas/Erreur"}}}}
+  /comptes/{id}/transactions:
+    get:
+      operationId: listerTransactions
+      security: [{bearer: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, minimum: 1, maximum: 999999999}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100}}
+      responses:
+        "200":
+          description: Transactions du compte
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 100
+                items: {$ref: "#/components/schemas/Transaction"}
+        "400": {description: Requête invalide, content: {application/json: {schema: {$ref: "#/components/schemas/Erreur"}}}}
+        "401": {description: Non authentifié, content: {application/json: {schema: {$ref: "#/components/schemas/Erreur"}}}}
+        "403": {description: Accès refusé, content: {application/json: {schema: {$ref: "#/components/schemas/Erreur"}}}}
+  /transferts:
+    post:
+      operationId: creerTransfert
+      security: [{bearer: []}]
+      description: >
+        Le compte source doit appartenir à l'appelant ; montant entier entre 100 et 2 000 000 XOF ;
+        plafond journalier respecté. Opération atomique. Idempotente si l'en-tête Idempotency-Key
+        est fourni : une même clé rejouée avec le même corps renvoie le même transfert sans nouveau débit.
+      parameters:
+        - {name: Idempotency-Key, in: header, required: false, schema: {type: string, pattern: "^[A-Za-z0-9_-]{8,64}$"}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/DemandeTransfert"}
+      responses:
+        "201":
+          description: Transfert effectué
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ResultatTransfert"}
+        "400": {description: Requête invalide, content: {application/json: {schema: {$ref: "#/components/schemas/Erreur"}}}}
+        "401": {description: Non authentifié, content: {application/json: {schema: {$ref: "#/components/schemas/Erreur"}}}}
+        "403": {description: Compte source non autorisé, content: {application/json: {schema: {$ref: "#/components/schemas/Erreur"}}}}
+        "409": {description: Clé d'idempotence réutilisée avec un autre corps, content: {application/json: {schema: {$ref: "#/components/schemas/Erreur"}}}}
+        "422": {description: Solde insuffisant ou plafond dépassé, content: {application/json: {schema: {$ref: "#/components/schemas/Erreur"}}}}
+  /profil:
+    patch:
+      operationId: modifierProfil
+      security: [{bearer: []}]
+      description: Seuls nom et email sont modifiables ; tout autre champ est refusé (400).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/MiseAJourProfil"}
+      responses:
+        "200":
+          description: Profil modifié
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Compte"}
+        "400": {description: Requête invalide, content: {application/json: {schema: {$ref: "#/components/schemas/Erreur"}}}}
+        "401": {description: Non authentifié, content: {application/json: {schema: {$ref: "#/components/schemas/Erreur"}}}}
+  /admin/statistiques:
+    get:
+      operationId: statistiquesAdmin
+      security: [{bearer: []}]
+      description: Réservé au rôle admin.
+      responses:
+        "200":
+          description: Statistiques globales (agrégats uniquement, aucune donnée personnelle)
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Statistiques"}
+        "401": {description: Non authentifié, content: {application/json: {schema: {$ref: "#/components/schemas/Erreur"}}}}
+        "403": {description: Rôle admin requis, content: {application/json: {schema: {$ref: "#/components/schemas/Erreur"}}}}
+  /verification-pin:
+    post:
+      operationId: verifierPin
+      security: [{bearer: []}]
+      description: >
+        Confirme le PIN de l'utilisateur connecté (corps JSON, jamais dans l'URL).
+        Même limitation de débit que /jetons.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/DemandeVerificationPin"}
+      responses:
+        "200":
+          description: Résultat de la vérification
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ResultatVerificationPin"}
+        "400": {description: Requête invalide, content: {application/json: {schema: {$ref: "#/components/schemas/Erreur"}}}}
+        "401": {description: Non authentifié, content: {application/json: {schema: {$ref: "#/components/schemas/Erreur"}}}}
+        "429": {description: Trop de tentatives, content: {application/json: {schema: {$ref: "#/components/schemas/Erreur"}}}}

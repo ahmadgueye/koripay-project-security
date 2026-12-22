@@ -1,0 +1,165 @@
+# Pipeline DevSecOps KoriPay — barrière de sécurité bloquante.
+#
+# Barrière : la fusion vers main est BLOQUÉE si l'un des contrôles échoue (job « barriere »,
+# à déclarer comme vérification obligatoire dans la protection de la branche main) :
+#   tests     pytest sur la version corrigée (17 tests dont propriété Hypothesis et contrats)
+#             + preuve que les mêmes tests ÉCHOUENT sur la version vulnérable
+#   sast      bandit : toute alerte de sévérité ET confiance >= moyenne bloque
+#   secrets   gitleaks sur tout l'historique git : toute fuite bloque
+#   sca-sbom  pip-audit : toute vulnérabilité connue (OSV / PyPI) bloque ; SBOM CycloneDX publié
+#   dast      ZAP baseline sur l'API lancée en boucle locale : toute règle FAIL de .zap/rules.tsv bloque
+#
+# Durcissement : actions épinglées par SHA de commit (version en commentaire), permissions
+# minimales (lecture seule du code), pas de jeton persisté après le checkout, durées bornées.
+name: securite
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: securite-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.12"
+
+jobs:
+  tests:
+    name: Tests de sécurité (pytest)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: pip install -r requirements-dev.txt
+      - name: Version corrigée — tous les tests doivent passer
+        run: python -m pytest -v --junitxml=rapports-ci/tests-corrigee.xml
+      - name: Version vulnérable — les tests de sécurité doivent échouer (preuve)
+        run: |
+          set +e
+          KORIPAY_CIBLE=vulnerable python -m pytest -q tests/test_securite.py | tee rapports-ci/tests-vulnerable.txt
+          code=${PIPESTATUS[0]}
+          set -e
+          echo "code de sortie sur la version vulnérable : $code"
+          test "$code" -ne 0 || { echo "ERREUR : les tests n'ont détecté aucune vulnérabilité"; exit 1; }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: rapports-tests
+          path: rapports-ci/
+
+  sast:
+    name: SAST (bandit)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: pip install bandit==1.9.4
+      - name: Bandit — bloque à partir de sévérité et confiance moyennes
+        run: bandit -c pyproject.toml -r koripay scripts --severity-level medium --confidence-level medium
+
+  secrets:
+    name: Détection de secrets (gitleaks)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0              # tout l'historique : un secret supprimé reste dans git
+          persist-credentials: false
+      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: "false"
+
+  sca-sbom:
+    name: SCA (pip-audit) et SBOM (CycloneDX)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: pip install pip-audit==2.10.1 cyclonedx-bom==9.0.2
+      - name: SBOM des dépendances d'exécution (environnement isolé)
+        run: |
+          python -m venv /tmp/runtime
+          /tmp/runtime/bin/pip install -r requirements.txt
+          mkdir -p rapports-ci
+          cyclonedx-py environment --of JSON --output-reproducible -o rapports-ci/sbom.cdx.json /tmp/runtime/bin/python
+      - name: pip-audit — toute vulnérabilité connue bloque
+        run: pip-audit -r requirements.txt --strict --desc --format json --output rapports-ci/pip-audit.json || (pip-audit -r requirements.txt --strict --desc; exit 1)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: sbom-et-sca
+          path: rapports-ci/
+
+  dast:
+    name: DAST (ZAP baseline)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    needs: tests
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: pip install -r requirements.txt
+      - name: Démarrer l'API corrigée (boucle locale uniquement, jamais exposée)
+        run: |
+          gunicorn --workers 1 --bind 127.0.0.1:8000 --daemon --pid /tmp/gunicorn.pid koripay.wsgi:application
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8000/v1/sante && exit 0; sleep 1; done
+          echo "l'API n'a pas démarré"; exit 1
+      - name: ZAP baseline — toute règle FAIL de .zap/rules.tsv bloque
+        uses: zaproxy/action-baseline@de8ad967d3548d44ef623df22cf95c3b0baf8b25 # v0.15.0
+        with:
+          target: http://127.0.0.1:8000/v1/sante
+          rules_file_name: .zap/rules.tsv
+          cmd_options: -I              # avertissements signalés sans bloquer ; seuls les FAIL bloquent
+          fail_action: true
+          allow_issue_writing: false   # pas de droit d'écriture sur les issues (moindre privilège)
+          artifact_name: rapport-zap
+      - name: Arrêter l'API
+        if: always()
+        run: kill "$(cat /tmp/gunicorn.pid)" || true
+
+  barriere:
+    name: Barrière de sécurité
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    needs: [tests, sast, secrets, sca-sbom, dast]
+    if: always()
+    steps:
+      - name: Verdict
+        env:
+          RESULTATS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTATS" | python3 -c "
+          import json, sys
+          r = json.load(sys.stdin)
+          for job, v in r.items():
+              print(f'{job:10s} {v[\"result\"]}')
+          sys.exit(0 if all(v['result'] == 'success' for v in r.values()) else 1)
+          "

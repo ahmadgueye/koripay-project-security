@@ -1,0 +1,13 @@
+[project]
+name = "koripay-by-design"
+version = "1.5.0"
+description = "API KoriPay sécurisée (projet EC 1SIBD 2303, sujet A) — application pédagogique fictive"
+requires-python = ">=3.12"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".", "tests"]
+addopts = "-p no:cacheprovider"
+
+[tool.bandit]
+exclude_dirs = ["tests", "vulnerable", ".venv"]

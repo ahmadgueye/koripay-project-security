@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+.venv/
+.hypothesis/
+.pytest_cache/
+.DS_Store
+# secrets : jamais dans le dépôt (clé de signature fournie par variable d'environnement)
+*.pem
+*.key
+.env
+# rapports générés par les scanners (publiés comme artefacts CI)
+rapports-ci/
+zap/

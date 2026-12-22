@@ -1,0 +1,4 @@
+regle,cle,debut,fin,echecs,nb_telephones,nb_ip,nb_comptes_compromis
+R1 force brute ciblée,+221770000101,2025-06-11T02:10:03,2025-06-11T02:27:27,420,1,1,1
+R2 bourrage d'identifiants,203.0.113.0/24,2025-06-12T22:00:37,2025-06-13T00:53:06,294,294,1,6
+R2 bourrage d'identifiants,203.0.113.0/24,2025-06-14T03:00:01,2025-06-14T03:35:24,1177,1177,61,23

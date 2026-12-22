@@ -1,0 +1,7 @@
+# Outils de test et de sécurité (CI et poste de développement)
+-r requirements.txt
+pytest==9.2.0
+hypothesis==6.170.17
+bandit==1.9.4
+pip-audit==2.10.1
+cyclonedx-bom==9.0.2

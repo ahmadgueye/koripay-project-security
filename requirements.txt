@@ -1,0 +1,22 @@
+# Dépendances d'exécution — TOUTES épinglées (directes et transitives), générées par pip freeze.
+# Directes : Flask, jsonschema, PyYAML, argon2-cffi, PyJWT, cryptography, gunicorn.
+argon2-cffi==25.1.0
+argon2-cffi-bindings==26.2.0
+attrs==26.1.0
+blinker==1.9.0
+cffi==2.1.1
+click==8.5.1
+cryptography==50.0.2
+Flask==3.1.3
+gunicorn==27.0.1
+itsdangerous==2.2.0
+Jinja2==3.1.6
+jsonschema==4.26.0
+jsonschema-specifications==2025.9.1
+MarkupSafe==3.0.4
+pycparser==3.12
+PyJWT==2.15.1
+PyYAML==6.0.4
+referencing==0.37.0
+rpds-py==2026.9.1
+Werkzeug==3.1.9

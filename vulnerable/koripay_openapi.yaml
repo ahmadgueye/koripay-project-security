@@ -1,0 +1,200 @@
+openapi: 3.0.3
+info:
+  title: API KoriPay (fictive)
+  version: "1.4"
+  description: >
+    Contrat de l'API KoriPay utilisée par l'application mobile et les partenaires.
+    EC 1SIBD 2303 — TP6. Application pédagogique fictive.
+servers:
+  - url: https://api.koripay.example/v1
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+  schemas:
+    Erreur:
+      type: object
+      additionalProperties: false
+      required: [erreur]
+      properties:
+        erreur: {type: string, maxLength: 200}
+    Compte:
+      type: object
+      additionalProperties: false
+      required: [id, telephone, nom, solde, devise]
+      properties:
+        id: {type: integer, minimum: 1}
+        telephone: {type: string, pattern: "^\\+221[0-9]{9}$"}
+        nom: {type: string, maxLength: 80}
+        email: {type: string, format: email, maxLength: 120}
+        role: {type: string, enum: [client, marchand, admin]}
+        solde: {type: integer, minimum: 0}
+        devise: {type: string, enum: [XOF]}
+        statut_kyc: {type: string, enum: [EN_ATTENTE, VALIDE, REFUSE]}
+    Marchand:
+      type: object
+      required: [id, nom]
+      properties:
+        id: {type: integer}
+        nom: {type: string}
+        ville: {type: string, maxLength: 60}
+        categorie: {type: string, maxLength: 30}
+    Transaction:
+      type: object
+      additionalProperties: false
+      required: [id, montant, contrepartie]
+      properties:
+        id: {type: string, pattern: "^TR[0-9]{6}$"}
+        montant: {type: integer}
+        contrepartie: {type: integer}
+    DemandeTransfert:
+      type: object
+      additionalProperties: false
+      required: [source, destination, montant]
+      properties:
+        source: {type: integer, minimum: 1}
+        destination: {type: integer, minimum: 1}
+        montant: {type: integer, minimum: 100, maximum: 2000000}
+    ResultatTransfert:
+      type: object
+      additionalProperties: false
+      required: [id, statut, montant]
+      properties:
+        id: {type: string, pattern: "^TR[0-9]{6}$"}
+        statut: {type: string, enum: [EFFECTUE, EN_ATTENTE, REFUSE]}
+        montant: {type: integer, minimum: 100}
+    MiseAJourProfil:
+      type: object
+      additionalProperties: false
+      properties:
+        nom: {type: string, maxLength: 80}
+        email: {type: string, format: email, maxLength: 120}
+paths:
+  /sante:
+    get:
+      operationId: sante
+      security: []
+      responses:
+        "200":
+          description: Service disponible
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  statut: {type: string, enum: [ok]}
+                  version: {type: string, maxLength: 10}
+  /marchands:
+    get:
+      operationId: listerMarchands
+      security: []
+      parameters:
+        - {name: q, in: query, schema: {type: string, maxLength: 50}}
+      responses:
+        "200":
+          description: Liste des marchands
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/Marchand"}
+  /comptes/{id}:
+    get:
+      operationId: lireCompte
+      security: [{bearer: []}]
+      description: Le titulaire ne peut lire que son propre compte.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, minimum: 1}}
+      responses:
+        "200":
+          description: Compte
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Compte"}
+        "401": {description: Non authentifié, content: {application/json: {schema: {$ref: "#/components/schemas/Erreur"}}}}
+        "403": {description: Accès refusé, content: {application/json: {schema: {$ref: "#/components/schemas/Erreur"}}}}
+        "404": {description: Inconnu, content: {application/json: {schema: {$ref: "#/components/schemas/Erreur"}}}}
+  /comptes/{id}/transactions:
+    get:
+      operationId: listerTransactions
+      security: [{bearer: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, minimum: 1}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1}}
+      responses:
+        "200":
+          description: Transactions du compte
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/Transaction"}
+        "401": {description: Non authentifié}
+        "403": {description: Accès refusé}
+  /transferts:
+    post:
+      operationId: creerTransfert
+      security: [{bearer: []}]
+      description: Le compte source doit appartenir à l'appelant ; montant entier entre 100 et 2 000 000 XOF.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/DemandeTransfert"}
+      responses:
+        "201":
+          description: Transfert effectué
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ResultatTransfert"}
+        "400": {description: Requête invalide, content: {application/json: {schema: {$ref: "#/components/schemas/Erreur"}}}}
+        "401": {description: Non authentifié}
+        "403": {description: Compte source non autorisé}
+        "422": {description: Solde insuffisant}
+  /profil:
+    patch:
+      operationId: modifierProfil
+      security: [{bearer: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/MiseAJourProfil"}
+      responses:
+        "200":
+          description: Profil modifié
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Compte"}
+  /admin/statistiques:
+    get:
+      operationId: statistiquesAdmin
+      description: Réservé au rôle admin.
+      responses:
+        "200":
+          description: Statistiques globales
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  nb_comptes: {type: integer}
+                  encours_total: {type: integer}
+  /verification-pin:
+    get:
+      operationId: verifierPin
+      security: [{bearer: []}]
+      parameters:
+        - {name: telephone, in: query, required: true, schema: {type: string}}
+        - {name: pin, in: query, required: true, schema: {type: string, pattern: "^[0-9]{4}$"}}
+      responses:
+        "200":
+          description: Résultat de la vérification
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  valide: {type: boolean}
