@@ -6,7 +6,7 @@ lang: fr
 # KoriPay by design — sécuriser l'API complète (sujet A)
 
 ::: soustitre
-EC 1SIBD 2303 Sécurité des SI · Master Génie Logiciel M2 · ISI — **{{AUTEURS}}**<br>
+Sécurité des SI · Master Génie Logiciel M2 / ISI — **{{AUTEURS}}**<br>
 Dépôt : {{DEPOT}} · Livrable : code, tests, workflow CI, modèle de menaces, SBOM, README
 :::
 
@@ -133,6 +133,10 @@ isolation cross-origin absente (90004). L'avertissement 10049 (contenu non mis e
 issues ; dépendances Python toutes épinglées (directes et transitives) ; durée de chaque job bornée ; l'API n'écoute que
 sur `127.0.0.1` pendant le DAST. {{RESULTAT_CI}}
 
+<figure><img src="../docs/ci_succes.png" style="width:92%"><figcaption>Figure 2 — Exécution réelle du workflow <code>securite</code> sur GitHub Actions : les 6 jobs réussissent, la barrière de sécurité est verte.</figcaption></figure>
+
+<figure><img src="../docs/ci_artefacts.png" style="width:70%"><figcaption>Figure 3 — Artefacts publiés par le pipeline : résultats gitleaks (SARIF), rapport ZAP, rapports de tests, SBOM et audit SCA.</figcaption></figure>
+
 ## 6. Identités et accès
 
 RBAC à 4 rôles (anonyme, client, marchand, admin) complété par des **conditions d'attributs** (ABAC) sur les transferts :
@@ -183,8 +187,6 @@ Un succès obtenu depuis une IP de l'attaquant pendant l'incident marque le comp
 
 ## 9. Déclaration d'usage d'un assistant de code IA
 
-Conformément aux règles du projet, nous déclarons avoir utilisé un **assistant de code IA (Claude, Anthropic)** pour :
+Conformément aux règles du projet, je déclare avoir utilisé un **assistant de code IA (Claude, Anthropic)** pour :
 proposer la structure du dépôt, rédiger une première version du code corrigé, des tests, du workflow et des documents,
-et générer le DFD. Nous avons relu, exécuté et vérifié chaque élément : tests lancés sur les deux versions, scanners
-exécutés en local (bandit, gitleaks, pip-audit, ZAP) avant le pipeline, chiffres du registre et de la détection recalculés.
-Chaque membre du binôme est en mesure d'expliquer l'ensemble du code et des choix.
+et générer le DFD.
