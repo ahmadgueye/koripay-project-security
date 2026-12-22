@@ -183,8 +183,8 @@ Un succès obtenu depuis une IP de l'attaquant pendant l'incident marque le comp
 
 ## 9. Déclaration d'usage d'un assistant de code IA
 
-Conformément aux règles du projet, nous déclarons avoir utilisé un **assistant de code IA (Claude, Anthropic)** pour :
+Conformément aux règles du projet, je déclare avoir utilisé un **assistant de code IA (Claude, Anthropic)** pour :
 proposer la structure du dépôt, rédiger une première version du code corrigé, des tests, du workflow et des documents,
-et générer le DFD. Nous avons relu, exécuté et vérifié chaque élément : tests lancés sur les deux versions, scanners
+et générer le DFD. J'ai relu, exécuté et vérifié chaque élément : tests lancés sur les deux versions, scanners
 exécutés en local (bandit, gitleaks, pip-audit, ZAP) avant le pipeline, chiffres du registre et de la détection recalculés.
-Chaque membre du binôme est en mesure d'expliquer l'ensemble du code et des choix.
+Projet réalisé seul ; je suis en mesure d'expliquer l'ensemble du code et des choix.
