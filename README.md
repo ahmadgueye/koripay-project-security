@@ -1,6 +1,6 @@
 # KoriPay by design — API sécurisée (projet EC 1SIBD 2303, sujet A)
 
-[![securite](../../actions/workflows/securite.yml/badge.svg)](../../actions/workflows/securite.yml)
+[![securite](https://github.com/ahmadgueye/koripay-project-security/actions/workflows/securite.yml/badge.svg)](https://github.com/ahmadgueye/koripay-project-security/actions/workflows/securite.yml)
 
 Sécurisation *by design* de l'API REST KoriPay (`koripay_api.py` du TP6) : modèle de menaces, corrections à la racine,
 tests de sécurité automatisés, pipeline DevSecOps avec barrière bloquante, IAM et journalisation.
