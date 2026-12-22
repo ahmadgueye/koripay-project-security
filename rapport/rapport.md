@@ -6,7 +6,7 @@ lang: fr
 # KoriPay by design — sécuriser l'API complète (sujet A)
 
 ::: soustitre
-EC 1SIBD 2303 Sécurité des SI · Master Génie Logiciel M2 · ISI — **{{AUTEURS}}**<br>
+Sécurité des SI · Master Génie Logiciel M2 / ISI — **{{AUTEURS}}**<br>
 Dépôt : {{DEPOT}} · Livrable : code, tests, workflow CI, modèle de menaces, SBOM, README
 :::
 
