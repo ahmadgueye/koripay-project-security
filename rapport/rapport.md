@@ -133,6 +133,10 @@ isolation cross-origin absente (90004). L'avertissement 10049 (contenu non mis e
 issues ; dépendances Python toutes épinglées (directes et transitives) ; durée de chaque job bornée ; l'API n'écoute que
 sur `127.0.0.1` pendant le DAST. {{RESULTAT_CI}}
 
+<figure><img src="../docs/ci_succes.png" style="width:92%"><figcaption>Figure 2 — Exécution réelle du workflow <code>securite</code> sur GitHub Actions : les 6 jobs réussissent, la barrière de sécurité est verte.</figcaption></figure>
+
+<figure><img src="../docs/ci_artefacts.png" style="width:70%"><figcaption>Figure 3 — Artefacts publiés par le pipeline : résultats gitleaks (SARIF), rapport ZAP, rapports de tests, SBOM et audit SCA.</figcaption></figure>
+
 ## 6. Identités et accès
 
 RBAC à 4 rôles (anonyme, client, marchand, admin) complété par des **conditions d'attributs** (ABAC) sur les transferts :
